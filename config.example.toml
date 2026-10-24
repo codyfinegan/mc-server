@@ -1,0 +1,32 @@
+# Example mctl config. Copy it to ~/.config/mctl/config.toml (or point
+# --config / $MCTL_CONFIG at it) and change the values for your server.
+#
+# Relative paths are resolved against the folder this file is in, and ~ is
+# expanded. Unknown keys are an error, so typos are caught by `mctl config check`.
+
+[server]
+# The folder holding server.properties and the world.
+dir = "/srv/minecraft"
+# Run from inside `dir` to start the server.
+start_command = "./run.sh"
+# Name of the screen session the server runs in.
+screen_session = "mcs"
+
+[java]
+# Java used for MCA Selector and packwiz. Defaults shown.
+path = "/usr/bin/java"
+min_version = 25
+
+# Optional sections: leave one out and `mctl doctor` skips its checks.
+
+[mca]
+jar = "/opt/mca/mcaselector-2.9.jar"
+jvm_args = ["-Xmx2G"]
+
+[packwiz]
+bootstrap_jar = "/opt/packwiz/packwiz-installer-bootstrap.jar"
+pack_url = "https://example.com/modpack/pack.toml"
+
+[restic]
+repository = "s3:s3.amazonaws.com/example-bucket/minecraft"
+password_file = "~/.config/mctl/restic-password"
