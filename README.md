@@ -9,8 +9,11 @@ A python utility to manage my Minecraft server
 mctl drives a few external programs. On Debian 13 (or Ubuntu with the same packages available):
 
 ```sh
-sudo apt install openjdk-25-jre-headless screen restic
+sudo apt install openjdk-25-jre-headless screen
+sudo apt install --no-install-recommends restic
 ```
+
+restic's recommended packages only serve its offline HTML manual (jQuery, Sphinx theme, fonts) and `restic mount` (FUSE), neither of which mctl uses.
 
 | Program | Used for | Notes |
 |---|---|---|
