@@ -3,6 +3,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from fake_msmp import FakeMsmpServer
 from fake_rcon import FakeRconServer
 
 MINIMAL_TOML = """\
@@ -42,3 +43,12 @@ def rcon_server() -> Iterator[FakeRconServer]:
     server.shutdown()
     server.server_close()
     thread.join()
+
+
+@pytest.fixture
+def msmp_server() -> Iterator[FakeMsmpServer]:
+    """A fake management server on a free localhost port."""
+    server = FakeMsmpServer()
+    server.start()
+    yield server
+    server.stop()

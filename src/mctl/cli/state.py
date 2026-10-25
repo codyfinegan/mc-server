@@ -2,10 +2,12 @@
 
 from functools import cached_property
 from pathlib import Path
+from typing import Any
 
 import click
 
 from mctl.config import ConfigError, Settings, load
+from mctl.msmp import Msmp, MsmpError
 from mctl.properties import load_properties
 from mctl.rcon import Rcon, RconError
 
@@ -18,6 +20,14 @@ class ConfigFailed(click.ClickException):
     def __init__(self, error: ConfigError):
         lines = "\n".join(f" {message}" for message in error.messages)
         super().__init__(f"config error in {error.path}:\n{lines}")
+
+
+def call(msmp: Msmp, method: str, params: dict[str, Any] | None = None) -> Any:
+    """``msmp.call()``, with failures reported as ClickException."""
+    try:
+        return msmp.call(method, params)
+    except MsmpError as e:
+        raise click.ClickException(f"management API: {e}") from e
 
 
 class AppState:
@@ -56,3 +66,41 @@ class AppState:
             return Rcon.connect(host, int(port), props.get("rcon.password", ""))
         except RconError as e:
             raise click.ClickException(f"RCON: {e}") from e
+
+    def msmp(self) -> Msmp:
+        """Connect to MSMP using the port and password in server.properties."""
+        props = self.server_properties
+        if props.get("management-server-enabled") != "true":
+            raise click.ClickException(
+                "the management API is off: set management-server-enabled=true"
+                " in server.properties"
+            )
+        if props.get("management-server-tls-enabled", "true") != "false":
+            raise click.ClickException(
+                "mctl connects without TLS: set management-server-tls-enabled=false"
+                " in server.properties"
+            )
+        port = props.get("management-server-port", "0")
+        if not port.isdigit() or port == "0":
+            raise click.ClickException(
+                f"management-server-port is {port!r}: set a fixed port"
+            )
+        host = props.get("management-server-host") or "localhost"
+        secret = props.get("management-server-secret", "")
+        try:
+            msmp = Msmp.connect(host, int(port), secret)
+        except MsmpError as e:
+            raise click.ClickException(f"management API: {e}") from e
+        try:
+            missing = msmp.missing_methods()
+        except MsmpError as e:
+            msmp.close()
+            raise click.ClickException(f"management API: {e}") from e
+        if missing:
+            msmp.close()
+            raise click.ClickException(
+                "the management API is missing "
+                + ", ".join(sorted(missing))
+                + "; mctl needs Minecraft 26.3 or newer"
+            )
+        return msmp
