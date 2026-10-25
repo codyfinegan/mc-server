@@ -10,6 +10,7 @@ requires-python = ">=3.13"
 dependencies = [
     "click>=8.5.0",
     "pydantic>=2.14.1",
+    "websockets>=17.3",
 ]
 dynamic = ["version"]
 
