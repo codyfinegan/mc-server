@@ -124,12 +124,37 @@ def check_server(server_dir: Path) -> list[Check]:
             Status.FAIL,
             f"{port!r}; set a fixed port (0 picks a random one each start)",
         ),
-        _expect(props, "management-server-tls-enabled", "false"),
+        check_tls(props),
         _expect(props, "enable-rcon", "true"),
         Check("rcon.password", Status.OK, "set")
         if props.get("rcon.password")
         else Check("rcon.password", Status.FAIL, "empty"),
     ]
+
+
+def check_tls(props: dict[str, str]) -> Check:
+    """mctl connects with plain ws://, so TLS has to be off.
+
+    With the management API on, TLS on and no keystore, the whole Minecraft
+    server refuses to start (checked on 26.3), so that case gets its own message.
+    """
+    name = "management-server-tls-enabled"
+    if name not in props:
+        shown = "not set (defaults to true)"
+    elif props[name] == "false":
+        return Check(name, Status.OK, "false")
+    else:
+        shown = f"is {props[name]!r}"
+    api_on = props.get("management-server-enabled") == "true"
+    if api_on and not props.get("management-server-tls-keystore"):
+        return Check(
+            name,
+            Status.FAIL,
+            f"{shown} with no keystore, so the server won't start; set it to false",
+        )
+    return Check(
+        name, Status.FAIL, f"{shown}; mctl connects without TLS, so set it to false"
+    )
 
 
 def _expect(props: dict[str, str], key: str, expected: str) -> Check:

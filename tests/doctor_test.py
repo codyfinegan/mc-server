@@ -12,6 +12,7 @@ from mctl.doctor import (
     check_java,
     check_private,
     check_server,
+    check_tls,
     check_tool,
     run_checks,
     run_command,
@@ -274,8 +275,75 @@ def test_server_default_test_server_settings(server_dir: Path) -> None:
         "'0'; set a fixed port (0 picks a random one each start)",
     )
     assert checks["management-server-tls-enabled"] == Check(
-        "management-server-tls-enabled", Status.FAIL, "is 'true', needs 'false'"
+        "management-server-tls-enabled",
+        Status.FAIL,
+        "is 'true'; mctl connects without TLS, so set it to false",
     )
+
+
+TLS = "management-server-tls-enabled"
+
+
+@pytest.mark.parametrize(
+    ("props", "detail"),
+    [
+        pytest.param(
+            {"management-server-enabled": "true", TLS: "true"},
+            "is 'true' with no keystore, so the server won't start; set it to false",
+            id="api-on-no-keystore",
+        ),
+        pytest.param(
+            {
+                "management-server-enabled": "true",
+                TLS: "true",
+                "management-server-tls-keystore": "",
+            },
+            "is 'true' with no keystore, so the server won't start; set it to false",
+            id="api-on-empty-keystore",
+        ),
+        pytest.param(
+            {"management-server-enabled": "true"},
+            "not set (defaults to true) with no keystore, so the server won't start;"
+            " set it to false",
+            id="api-on-tls-not-set",
+        ),
+        pytest.param(
+            {
+                "management-server-enabled": "true",
+                TLS: "true",
+                "management-server-tls-keystore": "keystore.p12",
+            },
+            "is 'true'; mctl connects without TLS, so set it to false",
+            id="api-on-with-keystore",
+        ),
+        pytest.param(
+            {"management-server-enabled": "false", TLS: "true"},
+            "is 'true'; mctl connects without TLS, so set it to false",
+            id="api-off",
+        ),
+        pytest.param(
+            {},
+            "not set (defaults to true); mctl connects without TLS, so set it to false",
+            id="nothing-set",
+        ),
+    ],
+)
+def test_tls_not_off(props: dict[str, str], detail: str) -> None:
+    assert check_tls(props) == Check(TLS, Status.FAIL, detail)
+
+
+@pytest.mark.parametrize("api", ["true", "false"])
+def test_tls_off(api: str) -> None:
+    props = {"management-server-enabled": api, TLS: "false"}
+
+    assert check_tls(props) == Check(TLS, Status.OK, "false")
+
+
+def test_server_reports_tls_that_stops_boot(server_dir: Path) -> None:
+    check = _with(server_dir, management_server_tls_enabled="true")[TLS]
+
+    assert check.status is Status.FAIL
+    assert "the server won't start" in check.detail
 
 
 @pytest.mark.parametrize("port", ["", "abc", "-1"])
