@@ -11,6 +11,7 @@ from mctl.cli.run import run_command
 from mctl.cli.say import say_command
 from mctl.cli.server import server_group
 from mctl.cli.state import AppState
+from mctl.cli.system import system_group
 from mctl.config import find_config
 
 
@@ -36,6 +37,7 @@ cli.add_command(run_command)
 cli.add_command(say_command)
 cli.add_command(server_group)
 cli.add_command(players_group)
+cli.add_command(system_group)
 
 
 def main() -> None:
