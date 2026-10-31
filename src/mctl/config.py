@@ -9,6 +9,7 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
+    PositiveInt,
     ValidationError,
     ValidationInfo,
 )
@@ -66,6 +67,10 @@ class PackwizConfig(_Section):
 class ResticConfig(_Section):
     repository: str
     password_file: ConfigPath
+    keep_last: PositiveInt | None = None
+    keep_daily: PositiveInt | None = None
+    keep_weekly: PositiveInt | None = None
+    keep_monthly: PositiveInt | None = None
 
 
 class Settings(_Section):

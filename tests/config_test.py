@@ -240,3 +240,47 @@ def test_config_error_message() -> None:
     error = ConfigError(Path("/etc/mctl/config.toml"), ["first", "second"])
 
     assert str(error) == "/etc/mctl/config.toml: first; second"
+
+
+def test_retention_defaults_to_unset(
+    write_config: Callable[[str], Path], minimal_toml: str
+) -> None:
+    settings = load(
+        write_config(minimal_toml + '[restic]\nrepository = "r"\npassword_file = "/p"')
+    )
+
+    assert settings.restic is not None
+    assert settings.restic.keep_last is None
+    assert settings.restic.keep_daily is None
+    assert settings.restic.keep_weekly is None
+    assert settings.restic.keep_monthly is None
+
+
+def test_retention_rules(
+    write_config: Callable[[str], Path], minimal_toml: str
+) -> None:
+    settings = load(
+        write_config(
+            minimal_toml
+            + '[restic]\nrepository = "r"\npassword_file = "/p"\n'
+            + "keep_last = 14\nkeep_weekly = 4\n"
+        )
+    )
+
+    assert settings.restic is not None
+    assert (settings.restic.keep_last, settings.restic.keep_weekly) == (14, 4)
+
+
+@pytest.mark.parametrize("value", ["0", "-1"])
+def test_retention_must_be_positive(
+    write_config: Callable[[str], Path], minimal_toml: str, value: str
+) -> None:
+    path = write_config(
+        minimal_toml
+        + f'[restic]\nrepository = "r"\npassword_file = "/p"\nkeep_daily = {value}\n'
+    )
+
+    with pytest.raises(ConfigError) as exc:
+        load(path)
+
+    assert exc.value.messages == ["restic.keep_daily: Input should be greater than 0"]
