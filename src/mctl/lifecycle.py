@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import TracebackType
 from typing import Any, Protocol, Self
 
 from mctl.msmp import MsmpCallError, MsmpError
@@ -32,7 +33,12 @@ class MsmpConnection(Protocol):
 
     def __enter__(self) -> Self: ...
 
-    def __exit__(self, *exc: object) -> None: ...
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -70,6 +76,9 @@ class ServerControl:
         if self.screen.running():
             raise LifecycleError("the server is already running")
         self.screen_log.parent.mkdir(exist_ok=True)
+        if self.screen_log.exists():
+            # screen -L appends; keep one previous run instead of growing forever.
+            self.screen_log.replace(self.screen_log.with_name("screen.log.1"))
         self.screen.start(self.start_command, self.server_dir, log=self.screen_log)
         self.wait_until_ready(timeout)
 

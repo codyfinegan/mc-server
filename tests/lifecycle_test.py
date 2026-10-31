@@ -193,6 +193,35 @@ def test_start_keeps_existing_logs_folder(server_dir: Path, clock: FakeClock) ->
     assert (server_dir / "logs" / "latest.log").read_text() == "old"
 
 
+def test_start_keeps_the_previous_screen_log(
+    server_dir: Path, clock: FakeClock
+) -> None:
+    logs = server_dir / "logs"
+    logs.mkdir(parents=True)
+    (logs / "screen.log").write_text("last run")
+    (logs / "screen.log.1").write_text("the run before")
+    ctl = control(
+        FakeScreen(), Connector(FakeMsmp([{"started": True}])), server_dir, clock
+    )
+
+    ctl.start()
+
+    assert (logs / "screen.log.1").read_text() == "last run"
+    assert not (logs / "screen.log").exists()  # screen creates it fresh
+
+
+def test_start_without_a_previous_screen_log(
+    server_dir: Path, clock: FakeClock
+) -> None:
+    ctl = control(
+        FakeScreen(), Connector(FakeMsmp([{"started": True}])), server_dir, clock
+    )
+
+    ctl.start()
+
+    assert not (server_dir / "logs" / "screen.log.1").exists()
+
+
 # --- waiting until ready -------------------------------------------------------
 
 

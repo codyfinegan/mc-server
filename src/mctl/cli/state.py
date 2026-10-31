@@ -1,5 +1,7 @@
 """State shared by every command."""
 
+import functools
+from collections.abc import Callable
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -67,8 +69,12 @@ class AppState:
         except RconError as e:
             raise click.ClickException(f"RCON: {e}") from e
 
-    def msmp(self) -> Msmp:
-        """Connect to MSMP using the port and password in server.properties."""
+    def msmp_connector(self) -> Callable[[], Msmp]:
+        """Check server.properties, then return a function that opens a connection.
+
+        Unlike ``msmp()``, the function raises ``MsmpError`` and skips
+        ``rpc.discover``, so it suits retrying while the server boots.
+        """
         props = self.server_properties
         if props.get("management-server-enabled") != "true":
             raise click.ClickException(
@@ -87,8 +93,13 @@ class AppState:
             )
         host = props.get("management-server-host") or "localhost"
         secret = props.get("management-server-secret", "")
+        return functools.partial(Msmp.connect, host, int(port), secret)
+
+    def msmp(self) -> Msmp:
+        """Connect to MSMP and check it offers every method mctl needs."""
+        connect = self.msmp_connector()
         try:
-            msmp = Msmp.connect(host, int(port), secret)
+            msmp = connect()
         except MsmpError as e:
             raise click.ClickException(f"management API: {e}") from e
         try:
